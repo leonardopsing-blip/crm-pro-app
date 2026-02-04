@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CRM PRO 5.3 | Executive Suite</title>
+    
+    <link rel="manifest" href="manifest.json">
+    <meta name="theme-color" content="#d4af37">
+    <link rel="apple-touch-icon" href="icon-192.png">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.29/jspdf.plugin.autotable.min.js"></script>
+
+    <style>
+        body { font-family: 'Plus Jakarta Sans', sans-serif; background-color: #f1f5f9; color: #334155; }
+        
+        /* Glass & Shadows */
+        .glass-nav { background: rgba(255, 255, 255, 0.9); backdrop-filter: blur(10px); border-bottom: 1px solid #e2e8f0; }
+        .card-premium { background: white; border-radius: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 10px 15px -3px rgba(0, 0, 0, 0.02); border: 1px solid #f1f5f9; }
+        
+        /* Tab Animations */
+        .tab-content { display: none; animation: fadeIn 0.4s ease-out; }
+        .tab-content.active { display: flex; flex-direction: column; height: 100%; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* KPI Card Fix */
+        .kpi-card-fix { padding-top: 1.5rem; padding-bottom: 1.5rem; min-height: 160px; display: flex; flex-direction: column; justify-content: space-between; }
+
+        /* Table & Scroll */
+        .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scroll::-webkit-scrollbar-track { background: transparent; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+        
+        .row-hover:hover { background-color: #f8fafc; transform: scale(1.001); transition: all 0.2s; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05); z-index: 5; position: relative; }
+
+        /* Status Colors */
+        .st-won { background: #ecfdf5; color: #059669; border: 1px solid #a7f3d0; }
+        .st-risk { background: #fef2f2; color: #dc2626; border: 1px solid #fecaca; }
+        .st-process { background: #eff6ff; color: #2563eb; border: 1px solid #bfdbfe; }
+        .st-lost { background: #f8fafc; color: #64748b; border: 1px solid #e2e8f0; }
+    </style>
+</head>
+<body class="h-screen flex flex-col overflow-hidden bg-slate-50">
+
+    <nav class="glass-nav px-8 py-3 flex justify-between items-center z-50 h-20 shrink-0">
+        <div class="flex items-center gap-5">
+            <div class="bg-slate-900 text-white w-12 h-12 rounded-2xl flex items-center justify-center shadow-xl shadow-slate-900/20">
+                <i class="fa-solid fa-chart-pie text-xl"></i>
+            </div>
+            <div>
+                <h1 class="font-extrabold text-2xl tracking-tight text-slate-800">CRM PRO <span class="text-indigo-600">5.3</span></h1>
+                <div class="flex gap-2 mt-1">
+                    <button onclick="switchTab('dashboard')" id="tab-btn-dashboard" class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 transition">Dashboard</button>
+                    <button onclick="switchTab('list')" id="tab-btn-list" class="text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg text-slate-400 hover:bg-slate-100 transition">Resumen Cartera</button>
+                </div>
+            </div>
+        </div>
+        
+        <div class="flex gap-3">
+            <button onclick="document.getElementById('addModal').classList.remove('hidden')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-xl font-bold shadow-lg shadow-indigo-200 transition flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i> <span class="hidden sm:inline">Nuevo Cliente</span>
+            </button>
+            <button onclick="exportPDF()" class="bg-white border border-slate-200 text-slate-600 hover:text-red-600 hover:border-red-200 px-5 py-2.5 rounded-xl font-bold shadow-sm transition flex items-center gap-2">
+                <i class="fa-solid fa-file-pdf"></i> <span class="hidden sm:inline">Reporte</span>
+            </button>
+        </div>
+    </nav>
+
+    <div class="flex-1 overflow-hidden relative">
+        
+        <div id="view-dashboard" class="tab-content active p-8 gap-8 overflow-y-auto custom-scroll">
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 shrink-0">
+                
+                <div class="bg-slate-900 rounded-[2rem] p-6 text-white shadow-2xl shadow-slate-900/20 kpi-card-fix relative overflow-hidden group">
+                    <div class="absolute right-0 top-0 opacity-10 transform translate-x-4 -translate-y-4 group-hover:scale-110 transition duration-700"><i class="fa-solid fa-sack-dollar text-9xl"></i></div>
+                    <div class="relative z-10">
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Volumen Total Auditado</p>
+                        <h3 class="text-4xl font-extrabold tracking-tight mt-2 mb-1" id="kpiTotal">$0.00</h3>
+                    </div>
+                    <div class="relative z-10 flex items-center gap-2 mt-auto">
+                        <span class="bg-emerald-500/20 text-emerald-300 px-3 py-1 rounded-full text-[10px] font-bold border border-emerald-500/20 flex items-center gap-2">
+                            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Sincronización en vivo
+                        </span>
+                    </div>
+                </div>
+
+                <div class="card-premium p-6 kpi-card-fix">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Total Clientes</p>
+                        <h3 class="text-4xl font-extrabold text-slate-800 mt-2" id="kpiCount">0</h3>
+                    </div>
+                    <div class="flex items-center gap-2 mt-auto">
+                        <span class="bg-blue-50 text-blue-600 px-3 py-1 rounded-full text-[10px] font-bold border border-blue-100">Base Activa</span>
+                    </div>
+                </div>
+
+                <div class="card-premium p-6 kpi-card-fix">
+                    <div>
+                        <p class="text-xs font-bold text-slate-400 uppercase tracking-widest">Tasa de Conversión</p>
+                        <h3 class="text-4xl font-extrabold text-emerald-600 mt-2" id="kpiRate">0%</h3>
+                    </div>
+                    <div class="w-full bg-slate-100 rounded-full h-1.5 mt-auto">
+                        <div class="bg-emerald-500 h-1.5 rounded-full" id="kpiBar" style="width: 0%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8 h-full min-h-[400px]">
+                
+                <div class="card-premium p-8 flex flex-col">
+                    <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide mb-6 flex items-center gap-2">
+                        <i class="fa-solid fa-ranking-star text-indigo-500"></i> Rendimiento Comercial
+                    </h3>
+                    <div class="flex-1 relative w-full h-full min-h-[300px]">
+                        <canvas id="vendorChart"></canvas>
+                    </div>
+                </div>
+
+                <div class="card-premium p-8 flex flex-col items-center justify-center">
+                    <h3 class="text-sm font-bold text-slate-500 uppercase tracking-wide mb-6 w-full text-left flex items-center gap-2">
+                        <i class="fa-solid fa-pie-chart text-rose-500"></i> Estado de Cartera
+                    </h3>
+                    <div class="relative w-72 h-72">
+                        <canvas id="statusChart"></canvas>
+                        <div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
+                            <span class="text-4xl font-black text-slate-800" id="centerChartVal">0</span>
+                            <span class="text-[10px] text-slate-400 uppercase font-bold tracking-widest">Registros</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="view-list" class="tab-content p-6 h-full flex-col gap-4">
+            
+            <div class="bg-white p-4 rounded-2xl shadow-sm border border-slate-200 flex flex-wrap gap-4 items-center shrink-0">
+                <div class="text-slate-400 text-sm"><i class="fa-solid fa-filter"></i></div>
+                <select id="filterVendor" class="bg-slate-50 border border-slate-200 text-xs font-semibold rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-indigo-500"><option value="all">Vendedores: Todos</option></select>
+                <select id="filterKae" class="bg-slate-50 border border-slate-200 text-xs font-semibold rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-indigo-500"><option value="all">Segmento: Todos</option><option value="KAE 1">KAE 1</option><option value="KAE 2">KAE 2</option></select>
+                <select id="filterStatus" class="bg-slate-50 border border-slate-200 text-xs font-semibold rounded-lg p-2.5 outline-none focus:ring-2 focus:ring-indigo-500"><option value="all">Estado: Todos</option><option value="won">Convertidos</option><option value="risk">Riesgo</option></select>
+                
+                <div class="ml-auto relative w-72">
+                    <i class="fa-solid fa-search absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+                    <input type="text" id="searchInput" placeholder="Buscar en resumen..." class="w-full pl-10 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-lg text-xs outline-none focus:ring-2 focus:ring-indigo-500 transition">
+                </div>
+            </div>
+
+            <div class="flex-1 bg-white rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden">
+                <div class="overflow-auto custom-scroll relative flex-1">
+                    <table class="w-full text-left border-collapse">
+                        <thead class="bg-slate-50 sticky top-0 z-10 text-[10px] uppercase text-slate-500 font-bold tracking-wider shadow-sm">
+                            <tr>
+                                <th class="px-6 py-4 border-b">Cliente</th>
+                                <th class="px-4 py-4 border-b">Vendedor</th>
+                                <th class="px-4 py-4 border-b text-center">Estado</th>
+                                <th class="px-4 py-4 border-b text-right">Monto</th>
+                                <th class="px-4 py-4 border-b">Observación (Resumen)</th>
+                                <th class="px-4 py-4 border-b text-center">Acción</th>
+                            </tr>
+                        </thead>
+                        <tbody id="tableBody" class="text-xs divide-y divide-slate-100 font-medium text-slate-600">
+                            <tr><td colspan="6" class="p-10 text-center text-slate-400"><i class="fa-solid fa-circle-notch fa-spin mr-2"></i> Cargando...</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+                <div class="p-4 border-t border-slate-100 bg-slate-50 text-xs text-slate-500 flex justify-between font-bold">
+                    <span id="listCount">0 Clientes</span>
+                    <span id="listTotal" class="text-indigo-600">$0.00</span>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div id="detailModal" class="fixed inset-0 z-50 hidden transition-opacity duration-200">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="document.getElementById('detailModal').classList.add('hidden')"></div>
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden border border-white/20">
+            <div class="bg-slate-900 px-8 py-6 text-white relative overflow-hidden">
+                <div class="absolute right-0 top-0 w-32 h-32 bg-indigo-500/20 blur-3xl rounded-full"></div>
+                <h2 id="edit_client" class="text-xl font-bold relative z-10">Cliente</h2>
+                <p class="text-slate-400 text-xs font-mono mt-1 relative z-10" id="edit_id">ID: #000</p>
+                <button onclick="document.getElementById('detailModal').classList.add('hidden')" class="absolute top-6 right-6 text-white/50 hover:text-white"><i class="fa-solid fa-xmark text-xl"></i></button>
+            </div>
+            <div class="p-8 space-y-6">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="p-4 bg-slate-50 rounded-2xl border border-slate-100 text-center">
+                        <span class="text-[10px] uppercase font-bold text-slate-400">Estado</span>
+                        <div id="edit_status_badge" class="font-bold text-slate-700 mt-1">Estado</div>
+                    </div>
+                    <div class="p-4 bg-indigo-50 rounded-2xl border border-indigo-100 text-center">
+                        <span class="text-[10px] uppercase font-bold text-indigo-400">Monto</span>
+                        <div id="edit_amount" class="font-bold text-indigo-700 text-lg mt-1">$0.00</div>
+                    </div>
+                </div>
+                <div class="space-y-4">
+                    <div>
+                        <label class="text-xs font-bold text-slate-500 uppercase mb-2 block">Observación</label>
+                        <textarea id="edit_obs" rows="3" class="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm"></textarea>
+                    </div>
+                    <div>
+                        <label class="text-xs font-bold text-slate-500 uppercase mb-2 block">Acción Estratégica</label>
+                        <input id="edit_action" type="text" class="w-full bg-white border border-slate-200 rounded-xl p-3 text-sm focus:ring-2 focus:ring-indigo-500 outline-none shadow-sm">
+                    </div>
+                </div>
+            </div>
+            <div class="p-6 border-t border-slate-100 flex justify-end bg-slate-50">
+                <button onclick="saveChanges()" id="btnUpdate" class="bg-indigo-600 hover:bg-indigo-700 text-white px-6 py-3 rounded-xl font-bold shadow-lg transition transform hover:scale-105">
+                    Guardar Cambios
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <div id="addModal" class="fixed inset-0 z-50 hidden">
+        <div class="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onclick="document.getElementById('addModal').classList.add('hidden')"></div>
+        <div class="absolute top-1/2 left-1/2 transform -translate-x-1/2 -translate-y-1/2 bg-white w-full max-w-md rounded-2xl shadow-2xl p-8">
+            <h3 class="font-bold text-xl text-slate-800 mb-6">Nuevo Cliente</h3>
+            <form onsubmit="submitNew(event)" class="space-y-4">
+                <input name="clientName" required placeholder="Nombre Cliente" class="w-full border p-3 rounded-xl text-sm outline-none focus:border-indigo-500">
+                <div class="grid grid-cols-2 gap-4">
+                    <select name="vendorName" class="border p-3 rounded-xl text-sm bg-white"><option>SIN ASIGNAR</option><option>ELIAS RASCOS</option><option>DELIA MENDEZ</option><option>JUAN CARLOS</option><option>RICARDO FIGUEROA</option></select>
+                    <select name="kaeLevel" class="border p-3 rounded-xl text-sm bg-white"><option>KAE 1</option><option>KAE 2</option></select>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <select name="status" class="border p-3 rounded-xl text-sm bg-white"><option>VISITADO</option><option>CONVERTIDO</option><option>CLIENTE VLV</option><option>CONTACTADO</option></select>
+                    <input type="number" step="0.01" name="amount" placeholder="Monto" class="border p-3 rounded-xl text-sm">
+                </div>
+                <input name="observations" placeholder="Observación" class="w-full border p-3 rounded-xl text-sm">
+                <input name="strategicAction" placeholder="Acción" class="w-full border p-3 rounded-xl text-sm">
+                <button type="submit" id="btnSaveNew" class="w-full bg-slate-900 text-white p-3 rounded-xl font-bold mt-2">Guardar</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // REGISTRO DEL SERVICE WORKER PWA
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js');
+            });
+        }
+
+        const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyzyPTaBhrCgbJsSOc_nER1Bov98WhqjkZudJPUA76WIIa1SZZ5EjGWm_0F4EjIlVtRhw/exec";
+        
+        let globalData = [];
+        let filteredData = [];
+        let currentEditingId = null;
+        let vendorChartInstance = null;
+        let statusChartInstance = null;
+
+        // Init
+        document.addEventListener("DOMContentLoaded", () => {
+            fetchData();
+            
+            // Filtros Listeners
+            ['filterVendor', 'filterKae', 'filterStatus'].forEach(id => {
+                document.getElementById(id).addEventListener('change', applyFilters);
+            });
+            document.getElementById('searchInput').addEventListener('input', applyFilters);
+        });
+
+        // Tab Switching
+        window.switchTab = function(tabName) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById(`view-${tabName}`).classList.add('active');
+            
+            // Estilos botones
+            const btnDash = document.getElementById('tab-btn-dashboard');
+            const btnList = document.getElementById('tab-btn-list');
+            
+            if(tabName === 'dashboard') {
+                btnDash.className = "text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 transition";
+                btnList.className = "text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg text-slate-400 hover:bg-slate-100 transition";
+            } else {
+                btnList.className = "text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg bg-indigo-50 text-indigo-700 transition";
+                btnDash.className = "text-[11px] font-bold uppercase tracking-wider px-3 py-1 rounded-lg text-slate-400 hover:bg-slate-100 transition";
+            }
+        };
+
+        // Data Fetching
+        async function fetchData() {
+            try {
+                const res = await fetch(`${GOOGLE_SCRIPT_URL}?action=read`);
+                const data = await res.json();
+                globalData = data;
+                
+                // Llenar Select Vendedores
+                const vendors = [...new Set(data.map(d => d.vendor))].sort();
+                const sel = document.getElementById('filterVendor');
+                sel.innerHTML = '<option value="all">Vendedores: Todos</option>';
+                vendors.forEach(v => {
+                    if(v && v !== 'SIN ASIGNAR') sel.innerHTML += `<option value="${v}">${v}</option>`;
+                });
+                sel.innerHTML += '<option value="SIN ASIGNAR">Sin Asignar</option>';
+
+                applyFilters();
+            } catch (e) { console.error(e); }
+        }
+
+        // Filtering Logic
+        function applyFilters() {
+            const vVal = document.getElementById('filterVendor').value;
+            const kVal = document.getElementById('filterKae').value;
+            const sVal = document.getElementById('filterStatus').value;
+            const searchVal = document.getElementById('searchInput').value.toLowerCase();
+
+            filteredData = globalData.filter(d => {
+                if (vVal !== 'all' && d.vendor !== vVal) return false;
+                if (kVal !== 'all' && !d.kae.includes(kVal)) return false;
+                if (sVal !== 'all') {
+                    const status = d.status;
+                    const obs = String(d.obs).toUpperCase();
+                    if (sVal === 'won' && status !== 'CONVERTIDO') return false;
+                    if (sVal === 'risk' && !(obs.includes('RIESGO') || obs.includes('DELINCUENTE'))) return false;
+                }
+                if (searchVal && !JSON.stringify(d).toLowerCase().includes(searchVal)) return false;
+                return true;
+            });
+
+            renderAll();
+        }
+
+        function renderAll() {
+            // Render Table (Resumen Tab)
+            const tbody = document.getElementById('tableBody');
+            tbody.innerHTML = '';
+            filteredData.forEach(r => {
+                let sClass = "st-process";
+                if(r.status === 'CONVERTIDO') sClass = "st-won";
+                else if(String(r.obs).toUpperCase().includes('RIESGO')) sClass = "st-risk";
+                else if(r.status === 'CLIENTE VLV') sClass = "st-lost";
+
+                const tr = document.createElement('tr');
+                tr.className = "row-hover border-b border-slate-50 cursor-pointer";
+                tr.onclick = () => openEdit(r);
+                tr.innerHTML = `
+                    <td class="px-6 py-3 font-bold text-slate-700 truncate max-w-[180px]">${r.client}</td>
+                    <td class="px-4 py-3 text-slate-500">${r.vendor}</td>
+                    <td class="px-4 py-3 text-center"><span class="px-2 py-0.5 rounded text-[10px] font-bold ${sClass}">${r.status}</span></td>
+                    <td class="px-4 py-3 text-right font-mono font-bold text-slate-700">$${Number(r.amount).toLocaleString()}</td>
+                    <td class="px-4 py-3 text-slate-400 italic truncate max-w-[200px]">${r.obs}</td>
+                    <td class="px-4 py-3 text-center text-indigo-600 font-bold text-[10px] uppercase">${r.action}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+            
+            // Totals
+            const total = filteredData.reduce((s, i) => s + (Number(i.amount)||0), 0);
+            const totalStr = `$${total.toLocaleString('en-US', {minimumFractionDigits: 2})}`;
+            
+            document.getElementById('listCount').innerText = `${filteredData.length} Clientes`;
+            document.getElementById('listTotal').innerText = totalStr;
+            document.getElementById('kpiTotal').innerText = totalStr;
+            document.getElementById('kpiCount').innerText = filteredData.length;
+            
+            // Rate KPI
+            const won = filteredData.filter(d => d.status === 'CONVERTIDO').length;
+            const rate = filteredData.length ? Math.round((won/filteredData.length)*100) : 0;
+            document.getElementById('kpiRate').innerText = `${rate}%`;
+            document.getElementById('kpiBar').style.width = `${rate}%`;
+
+            renderCharts(filteredData);
+        }
+
+        function renderCharts(data) {
+            // Vendors Data
+            const vData = {};
+            data.forEach(d => {
+                if(d.vendor !== 'SIN ASIGNAR') {
+                    const name = d.vendor.split(' ')[0];
+                    vData[name] = (vData[name] || 0) + (Number(d.amount)||0);
+                }
+            });
+
+            // Status Data
+            const sCounts = { WON:0, PROC:0, RISK:0, LOST:0 };
+            data.forEach(d => {
+                const s = d.status; const o = String(d.obs).toUpperCase();
+                if(s === 'CONVERTIDO') sCounts.WON++;
+                else if(o.includes('RIESGO')) sCounts.RISK++;
+                else if(s === 'CLIENTE VLV') sCounts.LOST++;
+                else sCounts.PROC++;
+            });
+
+            // Destroy Old
+            if(vendorChartInstance) vendorChartInstance.destroy();
+            if(statusChartInstance) statusChartInstance.destroy();
+
+            // Render Bar
+            vendorChartInstance = new Chart(document.getElementById('vendorChart'), {
+                type: 'bar',
+                data: {
+                    labels: Object.keys(vData),
+                    datasets: [{
+                        data: Object.values(vData),
+                        backgroundColor: '#4f46e5',
+                        borderRadius: 6,
+                        barThickness: 25
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    plugins: { legend: { display: false } },
+                    scales: { x: { grid: {display:false} }, y: { grid: {color:'#f1f5f9'} } }
+                }
+            });
+
+            // Render Doughnut
+            statusChartInstance = new Chart(document.getElementById('statusChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: ['Ganado', 'Proceso', 'Riesgo', 'Perdido'],
+                    datasets: [{
+                        data: [sCounts.WON, sCounts.PROC, sCounts.RISK, sCounts.LOST],
+                        backgroundColor: ['#10b981', '#3b82f6', '#f43f5e', '#94a3b8'],
+                        borderWidth: 0,
+                        hoverOffset: 10
+                    }]
+                },
+                options: { 
+                    responsive: true, 
+                    maintainAspectRatio: false, 
+                    cutout: '80%', 
+                    plugins: { legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8, font: {size: 10} } } } 
+                }
+            });
+            
+            document.getElementById('centerChartVal').innerText = data.length;
+        }
+
+        // Edit Logic
+        function openEdit(row) {
+            currentEditingId = row.id;
+            document.getElementById('edit_client').innerText = row.client;
+            document.getElementById('edit_id').innerText = `ID: #${row.id}`;
+            document.getElementById('edit_status_badge').innerText = row.status;
+            document.getElementById('edit_amount').innerText = `$${Number(row.amount).toLocaleString()}`;
+            document.getElementById('edit_obs').value = row.obs;
+            document.getElementById('edit_action').value = row.action;
+            document.getElementById('detailModal').classList.remove('hidden');
+        }
+
+        function saveChanges() {
+            const btn = document.getElementById('btnUpdate');
+            btn.disabled = true; btn.innerText = "Guardando...";
+            const data = {
+                actionType: 'update',
+                id: currentEditingId,
+                observations: document.getElementById('edit_obs').value,
+                strategicAction: document.getElementById('edit_action').value
+            };
+            fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: JSON.stringify(data) })
+                .then(() => {
+                    document.getElementById('detailModal').classList.add('hidden');
+                    alert("Actualizado");
+                    fetchData();
+                })
+                .finally(() => { btn.disabled = false; btn.innerText = "Guardar Cambios"; });
+        }
+
+        function submitNew(e) {
+            e.preventDefault();
+            const btn = document.getElementById('btnSaveNew');
+            btn.disabled = true; btn.innerText = "Procesando...";
+            const formData = new FormData(e.target);
+            const data = Object.fromEntries(formData.entries());
+            data.actionType = 'new';
+            fetch(GOOGLE_SCRIPT_URL, { method: "POST", body: JSON.stringify(data) })
+                .then(() => {
+                    document.getElementById('addModal').classList.add('hidden');
+                    e.target.reset();
+                    alert("Creado");
+                    fetchData();
+                })
+                .finally(() => { btn.disabled = false; btn.innerText = "Guardar"; });
+        }
+
+        function exportPDF() {
+            const { jsPDF } = window.jspdf;
+            const doc = new jsPDF();
+            doc.text("Reporte Resumen - CRM PRO", 14, 20);
+            const body = filteredData.map(r => [r.client, r.vendor, r.status, `$${Number(r.amount).toLocaleString()}`, r.action]);
+            doc.autoTable({ startY: 30, head: [['Cliente', 'Vendedor', 'Estado', 'Monto', 'Acción']], body: body });
+            doc.save('Reporte.pdf');
+        }
+    </script>
+</body>
+</html>
